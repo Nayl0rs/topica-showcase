@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topica · la carte de codebase qui se souvient du pourquoi</title>
+<meta name="description" content="Topica garde la raison de chaque décision d'équipe, accrochée au code qu'elle concerne. Projet de fin d'études Epitech MSc : on cherche quatre partenaires pour la suite.">
+<meta property="og:title" content="Topica · la carte de codebase qui se souvient du pourquoi">
+<meta property="og:description" content="Git sait qui a écrit chaque ligne, mais personne ne lui a jamais demandé pourquoi. Projet Epitech MSc, on recrute pour T8.">
+<meta property="og:image" content="https://nayl0rs.github.io/topica-showcase/assets/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+:root{
+  --bg:#F2F3F8; --paper:#FBFBFE; --grid:rgba(31,69,168,.07);
+  --blue:#1F45A8; --blue-soft:#8A9BD1; --blue-faint:#C9D1EC; --ink:#18244A; --muted:#5B6584;
+  --orange:#F0522D;
+  --brand:"Newsreader",Georgia,serif;
+  --head:"Bricolage Grotesque",system-ui,sans-serif; --head-w:700;
+  --serif:"Bricolage Grotesque",system-ui,sans-serif;
+  --mono:"Martian Mono",ui-monospace,monospace;
+  --hand:"Kalam","Comic Sans MS",cursive;
+  --panel-w:min(500px,40vw);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background-color:var(--bg);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:32px 32px;
+  color:var(--ink);font-family:var(--serif);font-size:18px;line-height:1.55;
+  overflow:hidden;
+}
+a{color:var(--blue)}
+button{font:inherit;cursor:pointer}
+.hand{font-family:var(--hand);color:var(--orange);font-weight:700}
+
+/* ---------- top bar ---------- */
+.topbar{position:fixed;top:0;left:0;right:0;height:80px;display:flex;align-items:center;gap:20px;padding:0 24px;z-index:20;pointer-events:none}
+.topbar>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--blue);background:none;border:0;padding:0}
+.brand svg{height:52px;width:auto}
+.brand span{font-family:var(--brand);font-style:italic;font-size:40px;line-height:1;transform:translateY(-4px)}
+.search{position:relative;margin:0 auto;width:min(420px,38vw)}
+.search input{width:100%;height:40px;border:1.5px solid var(--blue);border-radius:20px;background:var(--paper);padding:0 16px 0 40px;font-family:var(--mono);font-size:14px;color:var(--ink);outline:none}
+.search input:focus{box-shadow:0 0 0 3px var(--blue-faint)}
+.search>svg{position:absolute;left:14px;top:12px;width:16px;height:16px}
+.search kbd{position:absolute;right:12px;top:10px;font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--blue-faint);border-radius:4px;padding:1px 5px;background:var(--bg)}
+.results{position:absolute;top:46px;left:0;right:0;background:var(--paper);border:1.5px solid var(--blue);list-style:none;margin:0;padding:6px 0;display:none;max-height:50vh;overflow:auto}
+.results.open{display:block}
+.results li{padding:8px 14px;cursor:pointer;display:flex;gap:12px;align-items:baseline}
+.results li[aria-selected="true"],.results li:hover{background:var(--bg)}
+.results .p{font-family:var(--mono);font-size:13px;color:var(--blue);white-space:nowrap}
+.results .t{font-size:15px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.results .none{color:var(--muted);font-family:var(--mono);font-size:13px;cursor:default}
+.toplinks{display:flex;gap:16px;align-items:center;font-family:var(--mono);font-size:13px}
+.toplinks button,.toplinks a{background:none;border:0;color:var(--blue);text-decoration:none;padding:6px 0;border-bottom:1.5px solid transparent}
+.toplinks button:hover,.toplinks a:hover{border-bottom-color:var(--blue)}
+
+/* ---------- map ---------- */
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;z-index:1}
+#map.dragging{cursor:grabbing}
+.edge{stroke:var(--blue-soft);stroke-width:2.5;fill:none;transition:opacity .4s}
+.edge.next{stroke:var(--orange);stroke-dasharray:6 7;animation:march 1s linear infinite}
+@keyframes march{to{stroke-dashoffset:-13}}
+.stub{stroke-width:2.5;fill:none;transition:opacity .4s;pointer-events:none}
+.node{cursor:pointer;transition:opacity .4s}
+.node .ring{fill:var(--paper);stroke:var(--blue);stroke-width:3.5;transition:fill .3s,stroke .3s}
+.node .halo{fill:none;stroke:var(--orange);stroke-width:2.5;opacity:0;transition:opacity .3s}
+.node .lab rect{fill:var(--paper);stroke:var(--blue-faint);stroke-width:1.5}
+.node .lab text{font-family:var(--mono);font-size:14px;fill:var(--ink)}
+.node .bubble{fill:var(--orange);opacity:0;transform-box:fill-box;transform-origin:0% 100%;transform:scale(.4);transition:opacity .35s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.node.visited .bubble{opacity:1;transform:scale(1)}
+.node.active .bubble{opacity:0}
+.node:hover .ring,.node:focus-visible .ring{stroke:var(--orange)}
+.node:focus{outline:none}
+.node:focus-visible .lab rect{stroke:var(--orange);stroke-width:2}
+.node.active .ring{fill:var(--orange);stroke:var(--orange)}
+.node.active .halo{opacity:1}
+.node.child .lab text{font-size:12px}
+.node.hidden,.edge.hidden{opacity:0;pointer-events:none}
+.node.hub .ring{stroke-width:4}
+
+#leader{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#leader path{fill:none;stroke:var(--orange);stroke-width:2;stroke-dasharray:3 6;stroke-linecap:round}
+
+.legend{position:fixed;left:24px;bottom:24px;z-index:6;background:var(--paper);border:1.5px solid var(--blue-faint);padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--muted);display:grid;gap:6px}
+.legend div{display:flex;align-items:center;gap:10px}
+.legend i{display:inline-block;width:26px;height:14px;border:2px solid var(--blue)}
+.legend i.l{border-style:dashed}
+.legend i.h{border-style:dashed;border-color:var(--orange)}
+.legend b{font-weight:500;color:var(--ink)}
+.hint{position:fixed;left:28px;bottom:122px;z-index:6;font-size:24px;transform:rotate(-4deg);transition:opacity .6s;pointer-events:none;line-height:1.15}
+.hint svg{display:block;margin:4px 0 0 30px}
+.hint.gone{opacity:0}
+.zoombtns{position:fixed;z-index:6;right:calc(var(--panel-w) + 48px);bottom:24px;display:flex;flex-direction:column;border:1.5px solid var(--blue-faint);background:var(--paper)}
+.zoombtns button{width:36px;height:36px;border:0;background:none;color:var(--blue);font-family:var(--mono);font-size:18px}
+.zoombtns button+button{border-top:1.5px solid var(--blue-faint)}
+.zoombtns button:hover{background:var(--bg)}
+
+/* ---------- panel & cards ---------- */
+#panel{position:fixed;z-index:10;top:88px;right:24px;bottom:24px;width:var(--panel-w);display:flex;flex-direction:column;pointer-events:none}
+#cards{overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;scrollbar-width:thin;scrollbar-color:var(--blue-faint) transparent;max-height:100%}
+.card{display:none;background:var(--paper);border:2px solid var(--blue);padding:26px 30px 22px;position:relative}
+.card.on{display:block;animation:cardin .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes cardin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.card[data-level="lecture"]{border-style:dashed}
+.card[data-level="hypothese"]{border-style:dashed;border-color:var(--orange)}
+.card .path{font-family:var(--mono);font-size:13px;color:var(--blue);display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
+.card .lvl{color:var(--muted)}
+.card[data-level="hypothese"] .lvl{color:var(--orange)}
+.card h2{font-family:var(--head);font-weight:var(--head-w);font-size:34px;line-height:1.1;margin:0 0 16px;color:var(--ink)}
+.card h3{font-family:var(--head);font-weight:var(--head-w);font-size:22px;margin:24px 0 6px}
+.card p{margin:0 0 14px}
+.card ul,.card ol{margin:0 0 14px;padding-left:22px}
+.card li{margin-bottom:8px}
+.card li::marker{color:var(--blue);font-family:var(--mono);font-size:.85em}
+.card .src{font-family:var(--mono);font-size:12.5px;color:var(--muted);border-top:1px solid var(--blue-faint);padding-top:12px;margin-top:20px}
+.card blockquote{margin:18px 0;padding:0 0 0 16px;border-left:3px solid var(--orange);font-style:italic;font-size:20px;line-height:1.4}
+.card blockquote footer{font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.chips button{font-family:var(--mono);font-size:13px;border:1.5px solid var(--blue);background:var(--paper);color:var(--blue);padding:5px 10px}
+.chips button:hover{background:var(--blue);color:var(--paper)}
+.chips button::before{content:"○ "}
+.chips button.seen::before{content:"● ";color:var(--orange)}
+.annot{font-family:var(--hand);font-weight:700;color:var(--orange);font-size:21px;line-height:1.3;transform:rotate(-1.5deg);margin:18px 0 10px}
+.inline-link{background:none;border:0;padding:0;color:var(--blue);font:inherit;text-decoration:underline;text-underline-offset:3px}
+
+/* hero */
+.hero-logo{display:flex;align-items:flex-end;gap:16px;margin:4px 0 14px;color:var(--blue)}
+.hero-logo svg{height:104px;width:auto;flex:none}
+.hero-logo h1{font-family:var(--brand);font-style:italic;font-weight:400;font-size:96px;margin:0 0 -6px;line-height:.9;color:var(--blue)}
+.tagline{font-family:var(--head);font-size:26px;line-height:1.25;margin:0 0 18px}
+.tagline .hand{font-size:30px}
+.ctas{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px}
+.btn{border:2px solid var(--blue);background:var(--blue);color:var(--paper);padding:10px 16px;font-family:var(--mono);font-size:14px;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:var(--ink);border-color:var(--ink)}
+.btn.ghost{background:var(--paper);color:var(--blue)}
+.btn.ghost:hover{background:var(--bg)}
+.btn.orange{background:var(--orange);border-color:var(--orange)}
+.btn.orange:hover{background:#d8401d;border-color:#d8401d}
+
+/* blame mock */
+.blame{font-family:var(--mono);font-size:12.5px;border:1.5px solid var(--blue-faint);background:var(--bg);padding:10px 12px;margin:16px 0;overflow-x:auto}
+.blame div{display:grid;grid-template-columns:62px 70px 1fr 70px;gap:10px;white-space:nowrap}
+.blame .h{color:var(--muted);border-bottom:1px solid var(--blue-faint);padding-bottom:4px;margin-bottom:4px}
+.blame .q{color:var(--orange);font-weight:500}
+
+/* PR mock */
+.pr{border:1.5px solid var(--blue-faint);background:#fff;margin:18px 0;font-size:15px}
+.pr .head{padding:10px 14px;border-bottom:1px solid var(--blue-faint);font-family:var(--mono);font-size:12px;color:var(--muted)}
+.pr .head b{display:block;font-family:var(--serif);font-size:17px;font-weight:500;color:var(--ink)}
+.pr .diff{font-family:var(--mono);font-size:12.5px;padding:8px 14px;background:var(--bg)}
+.pr .diff .add{background:#E2F5E6;color:#1d5b2c;display:block}
+.pr .bot{margin:12px 14px 14px;border:2px solid var(--orange);padding:10px 12px}
+.pr .bot .who{font-family:var(--mono);font-size:12px;color:var(--orange);margin-bottom:4px}
+.pr .bot p{margin:0 0 8px}
+.pr .bot .pre{border:1.5px dashed var(--blue-soft);padding:6px 10px;font-style:italic;margin-bottom:10px}
+.pr .bot .acts{display:flex;gap:8px}
+.pr .bot .acts span{font-family:var(--mono);font-size:12px;border:1.5px solid var(--blue);padding:3px 9px;color:var(--blue)}
+.pr .bot .acts span:first-child{background:var(--blue);color:var(--paper)}
+
+/* table */
+.alt{width:100%;border-collapse:collapse;font-size:15.5px;margin:10px 0 8px}
+.alt th{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1.5px solid var(--blue)}
+.alt td{padding:9px 8px;border-bottom:1px solid var(--blue-faint);vertical-align:top}
+.alt td:first-child{font-weight:500;width:30%}
+.alt td:last-child{color:var(--muted)}
+
+/* roadmap */
+.road{list-style:none;padding:0;margin:14px 0;position:relative}
+.road::before{content:"";position:absolute;left:9px;top:10px;bottom:10px;border-left:2.5px solid var(--blue-soft)}
+.road li{position:relative;padding-left:36px;margin-bottom:18px}
+.road li::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border-radius:50%;background:var(--paper);border:3px solid var(--blue)}
+.road li.now::before{background:var(--orange);border-color:var(--orange)}
+.road .when{font-family:var(--mono);font-size:13px;color:var(--blue)}
+.road .now .when{color:var(--orange)}
+
+.role{border:1.5px solid var(--blue-faint);padding:12px 14px;margin:10px 0}
+.role .k{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.role p{margin:2px 0 0;font-size:16px}
+
+video{width:100%;display:block;border:1.5px solid var(--blue-faint);background:var(--blue)}
+
+/* nav in panel */
+.nav{pointer-events:auto;margin-top:10px;display:flex;align-items:center;gap:10px;background:var(--paper);border:1.5px solid var(--blue-faint);padding:8px 10px;font-family:var(--mono);font-size:13px}
+.nav button{border:1.5px solid var(--blue);background:var(--paper);color:var(--blue);padding:6px 10px;font-family:var(--mono);font-size:13px;white-space:nowrap}
+.nav button:hover:not(:disabled){background:var(--blue);color:var(--paper)}
+.nav button:disabled{opacity:.35;cursor:default}
+.nav .next{margin-left:auto;background:var(--blue);color:var(--paper)}
+.nav .prog{color:var(--muted);display:flex;align-items:center;gap:6px}
+.nav .prog svg{width:16px;height:12px}
+
+/* ---------- linear (text) mode, also without JS ---------- */
+.linear body,.no-js body{overflow:auto}
+.linear #map,.linear #leader,.linear .legend,.linear .hint,.linear .zoombtns,.linear .nav,.linear .search,
+.no-js #map,.no-js #leader,.no-js .legend,.no-js .hint,.no-js .zoombtns,.no-js .nav,.no-js .search,.no-js #modeBtn{display:none}
+.linear .toplinks,.no-js .toplinks{margin-left:auto}
+.linear .topbar,.no-js .topbar{position:sticky;background:var(--bg);border-bottom:1.5px solid var(--blue-faint)}
+.linear #panel,.no-js #panel{position:static;width:min(760px,calc(100% - 32px));margin:24px auto 60px;display:block}
+.linear #cards,.no-js #cards{overflow:visible;max-height:none}
+.linear .card,.no-js .card{display:block;margin-bottom:22px;animation:none}
+.linear .chips,.no-js .chips{display:none}
+
+/* ---------- small screens: bottom sheet ---------- */
+@media (max-width:760px){
+  :root{--panel-w:100%}
+  body{font-size:17px}
+  .topbar{height:64px;padding:0 14px;gap:10px}
+  .brand span{display:none}
+  .brand svg{height:40px}
+  .search{width:auto;flex:1}
+  .search kbd{display:none}
+  .toplinks a{display:none}
+  #panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;height:58vh}
+  .card{padding:20px 18px 16px}
+  .card h2{font-size:28px}
+  .hero-logo svg{height:72px}
+  .hero-logo h1{font-size:66px}
+  .tagline{font-size:22px}
+  .legend,.hint{display:none}
+  .zoombtns{right:12px;bottom:auto;top:76px}
+  .nav .prog span{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* jeu de polices C : Bricolage Grotesque + Martian Mono, manuscrit Kalam */
+.card h2,.card h3{letter-spacing:-.02em}
+.tagline{font-weight:500;letter-spacing:-.01em}
+.card .path,.nav,.legend,.toplinks,.chips button,.btn,.nav button,.role .k,.road .when{font-size:11.5px}
+.card .src,.card blockquote footer{font-size:11.5px}
+.search input{font-size:12.5px}
+.node .lab text{font-size:12.5px}.node.child .lab text{font-size:11px}
+.blame{font-size:11.5px}.blame div{grid-template-columns:70px 78px 1fr 70px}
+.pr .diff{font-size:11.5px}
+.card blockquote,.pr .bot .pre{font-style:normal}
+.card blockquote{font-weight:500}
+.alt th{font-size:10.5px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><g id="logo">
+    <path d="M196 458H733M464 458V776" stroke="#1F45A8" stroke-width="39" fill="none"/>
+    <circle cx="196" cy="458" r="57" fill="#1F45A8"/><circle cx="464" cy="458" r="57" fill="#1F45A8"/><circle cx="464" cy="776" r="57" fill="#1F45A8"/>
+    <circle cx="733" cy="458" r="57" fill="#F0522D"/>
+    <path fill="#F0522D" d="M883 247L827 218 821 191 590 227 594 253 548 301 605 331 611 358 702 344 732 379 751 336 841 322 837 296Z"/>
+    <path d="M634 270.2L792 245.2M639 306.8L751.8 289" stroke="#FBFBFE" stroke-width="12.7" stroke-linecap="round"/>
+  </g></defs>
+</svg>
+
+<header class="topbar">
+  <button class="brand" id="homeBtn" aria-label="Topica, revenir au départ">
+    <svg viewBox="130 180 765 665" aria-hidden="true"><use href="#logo"/></svg>
+    <span>topica</span>
+  </button>
+  <div class="search" role="search">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" fill="none" stroke="#1F45A8" stroke-width="1.8"/><path d="M10.4 10.4L15 15" stroke="#1F45A8" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <input id="q" type="search" placeholder="Chercher sur la carte…" autocomplete="off" aria-label="Chercher sur la carte" aria-controls="results">
+    <kbd>/</kbd>
+    <ul class="results" id="results" role="listbox"></ul>
+  </div>
+  <nav class="toplinks">
+    <button id="modeBtn" type="button">version texte</button>
+    <a href="https://innovation.epitech.eu/project/1466" target="_blank" rel="noopener">Epitech Innovation ↗</a>
+  </nav>
+</header>
+
+<svg id="map" aria-label="Carte du site : chaque nœud est une partie de la présentation" role="img"><defs id="defs"></defs><g id="cam"><g id="stubs"></g><g id="edges"></g><g id="nodes"></g></g></svg>
+<svg id="leader" aria-hidden="true"><path id="leaderPath" d=""/></svg>
+
+<div class="hint hand" id="hint" aria-hidden="true">glisse, zoome,<br>et clique où tu veux
+  <svg width="60" height="36" viewBox="0 0 60 36"><path d="M4 4c10 18 26 26 48 26" stroke="#F0522D" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M44 22l9 8-11 4" stroke="#F0522D" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="legend" aria-label="Légende">
+  <div><i></i><span><b>terrain</b> · vu en entretien</span></div>
+  <div><i class="l"></i><span><b>notre lecture</b> · ce qu'on en tire</span></div>
+  <div><i class="h"></i><span><b>à vérifier</b> · hypothèse</span></div>
+</div>
+<div class="zoombtns"><button id="zin" aria-label="Zoomer">+</button><button id="zout" aria-label="Dézoomer">−</button><button id="zfit" aria-label="Vue d'ensemble" title="Vue d'ensemble">⤢</button></div>
+
+<aside id="panel" aria-live="polite">
+<div id="cards">
+
+<article class="card" id="topica" data-level="lecture">
+  <div class="path"><span>README.md</span><span class="lvl">projet Epitech MSc · T7</span></div>
+  <div class="hero-logo">
+    <svg viewBox="130 180 765 665" aria-hidden="true"><use href="#logo"/></svg>
+    <h1>topica</h1>
+  </div>
+  <p class="tagline">La carte de codebase qui se souvient du <span class="hand">pourquoi.</span></p>
+  <p>Git sait qui a écrit chaque ligne, et à quelle heure, mais personne ne lui a jamais demandé pourquoi. Topica garde la raison de chaque décision d'équipe, accrochée à l'endroit du code qu'elle concerne, avec le nom de la personne qui la porte. Pour le prochain qui arrive dans l'équipe, et pour l'agent IA qui s'apprête à tout réécrire.</p>
+  <div class="blame" aria-label="Exemple de git blame sans colonne pourquoi">
+    <div class="h"><span>commit</span><span>auteur</span><span>ligne</span><span>pourquoi</span></div>
+    <div><span>a91f3c2</span><span>j.martin</span><span>if (retries &gt; 3) return;</span><span class="q">?</span></div>
+    <div><span>7c02be9</span><span>s.durand</span><span>import { legacyAuth }</span><span class="q">?</span></div>
+    <div><span>e4d1a07</span><span>parti·e</span><span>// ne pas toucher</span><span class="q">?</span></div>
+  </div>
+  <p>Ce site est lui-même une carte : promène-toi, zoome et ouvre les nœuds. Ceux que tu as déjà visités gardent leur bulle orange.</p>
+  <div class="ctas">
+    <button class="btn orange" data-go="teaser">▶ voir le teaser</button>
+    <button class="btn ghost" data-go="probleme">commencer le parcours →</button>
+  </div>
+  <p class="src">On cherche quatre partenaires pour la suite du projet : <button class="inline-link" data-go="rejoindre">voir les postes</button></p>
+</article>
+
+<article class="card" id="teaser" data-level="lecture">
+  <div class="path"><span>assets/teaser.mp4</span><span class="lvl">1 min 27</span></div>
+  <h2>Le teaser</h2>
+  <video id="teaserVideo" controls preload="none" poster="assets/teaser-poster.jpg" playsinline>
+    <source src="assets/teaser.mp4" type="video/mp4">
+  </video>
+  <p style="margin-top:14px">Une minute et demie pour voir ce qui se perd dans une codebase, et comment Topica le retient.</p>
+</article>
+
+<article class="card" id="probleme" data-level="terrain">
+  <div class="path"><span>probleme/</span><span class="lvl">terrain</span></div>
+  <h2>Le code se souvient de tout, sauf de ses raisons</h2>
+  <p>Le code dit ce qui se passe et git dit qui l'a écrit, mais la raison derrière (le contexte métier, le compromis accepté à contrecœur, la piste abandonnée après deux jours) reste dans la tête de quelqu'un ou au fond d'un fil Slack. Sur le terrain, ça coûte de trois façons :</p>
+  <div class="chips"><button data-go="archeologie">archeologie</button><button data-go="regressions">regressions</button><button data-go="personnes">personnes</button></div>
+  <blockquote>« Les produits sont encore utilisés, mais les équipes qui font la maintenance ne sont même plus capables de comprendre tout le code. »<footer>CTO d'une start-up de trois personnes, passé par un grand groupe</footer></blockquote>
+  <h3>Pourquoi personne ne règle le problème</h3>
+  <p>Dans les grands groupes, on écrit des design docs, puis leurs auteurs s'en vont et plus personne ne sait où ils sont rangés. Dans les petites équipes, on décide à l'oral autour d'un café, et rien n'est jamais écrit.</p>
+  <p class="src">Entretiens anonymisés, citations reformulées. On continue d'en mener.</p>
+</article>
+
+<article class="card" id="archeologie" data-level="terrain">
+  <div class="path"><span>probleme/archeologie.md</span><span class="lvl">terrain</span></div>
+  <h2>L'archéologie de code</h2>
+  <p>Retrouver pourquoi un bout de code existe peut prendre jusqu'à trois heures, même à un senior. Avec un collègue sous la main, on descend à une ou deux heures, à condition de savoir lequel déranger.</p>
+  <p class="annot">git blame te donne un nom, rarement une raison.</p>
+  <p class="src">Un CTO de start-up et un dev gameplay dans un studio de quatre personnes.</p>
+</article>
+
+<article class="card" id="regressions" data-level="terrain">
+  <div class="path"><span>probleme/regressions.md</span><span class="lvl">terrain</span></div>
+  <h2>Les régressions</h2>
+  <p>Un jour, quelqu'un supprime ce code qui ne servait visiblement à rien, et découvre en production qu'il servait à quelque chose. Les agents IA font la même erreur en plus rapide : sans vue d'ensemble, ils ignorent les règles de l'équipe. Certains développeurs leur dessinent donc l'architecture à la main, sans que rien ne vérifie que le dessin reste juste.</p>
+  <p class="annot">personne n'avait prévenu l'agent que payments ne doit jamais appeler le frontend…</p>
+  <p class="src">Un dev gameplay dans un studio de quatre personnes et un CTO de start-up.</p>
+</article>
+
+<article class="card" id="personnes" data-level="terrain">
+  <div class="path"><span>probleme/personnes.md</span><span class="lvl">terrain</span></div>
+  <h2>La dépendance aux personnes</h2>
+  <p>Quand quelqu'un part, une partie du code part avec lui, et l'équipe qui reprend la maintenance n'ose plus y toucher. Quand il est seulement en vacances, on attend son retour ou on avance à tâtons.</p>
+  <p class="src">Un CTO de start-up et un dev gameplay dans un studio de quatre personnes.</p>
+</article>
+
+<article class="card" id="pour-qui" data-level="hypothese">
+  <div class="path"><span>pour-qui/</span><span class="lvl">à vérifier</span></div>
+  <h2>Pour qui</h2>
+  <p>On vise d'abord les PME tech, les éditeurs SaaS et les scale-ups de 15 à 80 développeurs, avec un produit en production depuis plus de deux ans : assez grandes pour souffrir du turnover, trop petites pour entretenir une documentation digne d'une banque.</p>
+  <p class="annot">à vérifier : on n'a encore interviewé personne dans ce segment.</p>
+  <p>Dans ces équipes, quatre personnes ont intérêt à ce que ça change :</p>
+  <div class="chips"><button data-go="lead">lead-dev</button><button data-go="arrivant">nouvel-arrivant</button><button data-go="dev-ia">dev-agents-ia</button><button data-go="cto">cto</button></div>
+</article>
+
+<article class="card" id="lead" data-level="terrain">
+  <div class="path"><span>pour-qui/lead-dev.md</span><span class="lvl">terrain</span></div>
+  <h2>Le lead dev</h2>
+  <p>C'est lui qui relit les PR et débloque tout le monde, donc lui qu'on vient interrompre pour réexpliquer une décision vieille de deux ans (ça, on doit encore le confirmer en entretien). Il s'en sort avec git blame et quelques design docs, et l'équipe ralentit dès qu'il pose un jour de congé.</p>
+  <p>Avec Topica, il répond une fois, et la réponse reste accrochée au code.</p>
+</article>
+
+<article class="card" id="arrivant" data-level="terrain">
+  <div class="path"><span>pour-qui/nouvel-arrivant.md</span><span class="lvl">terrain</span></div>
+  <h2>Le nouvel arrivant</h2>
+  <p>Il doit réutiliser des systèmes qu'il n'a pas vus naître, avec un wiki à moitié à jour et des collègues qui n'ont pas toujours le temps de répondre à ses questions.</p>
+  <p>Avec Topica, il lit les raisons directement sur la carte et sait à qui s'adresser quand il en manque une.</p>
+</article>
+
+<article class="card" id="dev-ia" data-level="terrain">
+  <div class="path"><span>pour-qui/dev-agents-ia.md</span><span class="lvl">terrain</span></div>
+  <h2>Le dev qui travaille avec des agents</h2>
+  <p>Il confie du code à un agent, puis relit ce qui en sort. Pour limiter la casse, il écrit à la main des diagrammes et des règles pour l'agent, qu'il doit maintenir lui-même et que rien ne vérifie.</p>
+  <p>Avec Topica, l'agent reçoit les règles du fichier avant d'y toucher, et chaque PR est contrôlée : les écarts se voient en review plutôt qu'en production.</p>
+</article>
+
+<article class="card" id="cto" data-level="lecture">
+  <div class="path"><span>pour-qui/cto.md</span><span class="lvl">notre lecture</span></div>
+  <h2>Le CTO</h2>
+  <p>C'est lui qui paie, et lui qui doit garantir que le produit survit aux départs. Les onboardings et les passations lui coûtent cher en temps senior, et ne servent à rien quand quelqu'un s'en va du jour au lendemain.</p>
+  <p>Topica lui montre les zones du code que personne d'autre ne connaît, tant que la personne concernée est encore là pour en parler.</p>
+</article>
+
+<article class="card" id="solution" data-level="lecture">
+  <div class="path"><span>solution/</span><span class="lvl">notre lecture</span></div>
+  <h2>Poser la question pendant que la réponse est encore fraîche</h2>
+  <ol>
+    <li><strong>Dans la pull request.</strong> Quand un changement compte (nouvelle dépendance, migration, nouveau lien entre modules, nouvelle route ou variable de configuration), Topica demande pourquoi. La réponse est pré-remplie à partir de la description de la PR, et souvent il suffit de la confirmer.</li>
+    <li><strong>Sur la carte.</strong> La décision s'accroche au code qu'elle concerne, avec sa source et la personne qui s'en porte garante.</li>
+    <li><strong>À chaque PR.</strong> Les décisions qui peuvent se vérifier automatiquement sont vérifiées, que le code vienne d'un humain ou d'un agent.</li>
+    <li><strong>Pour les agents.</strong> Avant de modifier un fichier, l'agent reçoit les règles d'architecture qui s'y appliquent.</li>
+    <li><strong>Avant un départ.</strong> Topica repère les zones que seule une personne connaît et lui prépare la liste de ce qu'elle devrait transmettre.</li>
+  </ol>
+  <div class="pr" aria-label="Maquette : commentaire de Topica dans une pull request">
+    <div class="head">PR #318 · maquette<b>File d'attente des paiements</b></div>
+    <div class="diff">package.json<br>&nbsp; "stripe": "^14.0.0",<span class="add">+ "bullmq": "^5.0.0",</span></div>
+    <div class="bot">
+      <div class="who">● topica</div>
+      <p>Nouvelle dépendance : <code>bullmq</code>. Pourquoi celle-ci ?</p>
+      <div class="pre">« Les paiements échoués doivent être rejoués sans bloquer l'API. »</div>
+      <div class="acts"><span>confirmer</span><span>modifier</span></div>
+    </div>
+  </div>
+  <p>Topica ne devine rien à ta place : une raison devient <strong>confirmée</strong> quand quelqu'un la signe, et reste du simple <strong>contexte</strong> tant qu'elle vient de l'historique. Le reste est déterministe, sans la moindre IA, de la construction de la carte au contrôle des règles.</p>
+</article>
+
+<article class="card" id="alternatives" data-level="lecture">
+  <div class="path"><span>alternatives/</span><span class="lvl">notre lecture</span></div>
+  <h2>Ce qui existe déjà</h2>
+  <table class="alt">
+    <thead><tr><th>alternative</th><th>où elle coince</th><th>pourquoi on la garde</th></tr></thead>
+    <tbody>
+      <tr><td>Wikis, design docs, ADR</td><td>Rangés loin du code, et perdus avec leurs auteurs</td><td>Déjà en place</td></tr>
+      <tr><td>git blame, Slack, Jira, les collègues</td><td>Lent, éparpillé, et indisponible quand la personne est absente</td><td>Gratuit, c'est le réflexe</td></tr>
+      <tr><td>Assistants IA de code</td><td>Devinent le pourquoi, sans source ni garant</td><td>Rapides, dans l'IDE</td></tr>
+      <tr><td>Sourcegraph</td><td>Trouve où est le code, pas pourquoi il existe</td><td>La référence de la recherche de code</td></tr>
+      <tr><td>Swimm</td><td>Doc écrite après coup, loin du moment de la décision</td><td>Rattachée au code</td></tr>
+      <tr><td>Trail-code</td><td>Mémoire écrite par les agents plutôt que par ceux qui décident</td><td>Open source</td></tr>
+      <tr><td>ArchUnit, dependency-cruiser</td><td>Vérifient des règles sans dire pourquoi elles existent</td><td>Gratuits, dans la CI</td></tr>
+    </tbody>
+  </table>
+  <p class="annot">Il manque partout la même chose : une raison écrite par celui qui décide, accrochée au code et vérifiée à chaque PR.</p>
+</article>
+
+<article class="card" id="pari" data-level="hypothese">
+  <div class="path"><span>pari/</span><span class="lvl">à vérifier</span></div>
+  <h2>Notre pari</h2>
+  <blockquote>Si Topica pose la question au bon moment, les développeurs prendront quelques secondes pour écrire ou confirmer leur raison.<footer>notre hypothèse la plus risquée</footer></blockquote>
+  <p>Si on se trompe, le registre reste vide et Topica n'est plus qu'une jolie carte. On préfère le savoir avant d'écrire la première ligne de code, alors on le teste en trois temps :</p>
+  <ol>
+    <li>pendant le T7, on demande à des leads et à des seniors où ils notent leurs raisons aujourd'hui, et ce qui les ferait le faire ;</li>
+    <li>toujours en T7, on a compté combien de PR open source qui ajoutent une dépendance ou une migration expliquent déjà pourquoi : environ six sur dix (60 % sur 223 PR de dix équipes, de 35 % à 84 % selon l'équipe), mais le choix d'une nouvelle dépendance n'est justifié qu'un peu plus d'une fois sur trois ;</li>
+    <li>au début du T8, on pose la question à la main dans les PR d'équipes pilotes et on mesure le taux de réponse pendant plusieurs semaines.</li>
+  </ol>
+  <p class="annot">bonne nouvelle : l'habitude existe déjà, il reste à poser la question au bon moment.</p>
+  <p>Et si le taux reste bas, la carte, l'historique et le contrôle des règles gardent leur intérêt, mais il faudra revoir notre positionnement.</p>
+</article>
+
+<article class="card" id="feuille-de-route" data-level="lecture">
+  <div class="path"><span>feuille-de-route/</span><span class="lvl">notre lecture</span></div>
+  <h2>Trois semestres, à sept</h2>
+  <ul class="road">
+    <li class="now"><div class="when">T7 · en cours</div>On écoute : entretiens, cadrage et étude de faisabilité, sans écrire une ligne de code produit.</li>
+    <li><div class="when">T8</div>On vérifie le pari avec des équipes pilotes, puis on choisit la stack, on dessine l'architecture et on découpe le travail.</li>
+    <li><div class="when">T9 – T10</div>On construit l'application GitHub, la carte, le registre, le contrôle des PR et le contexte pour les agents, et on met le tout entre les mains des pilotes.</li>
+  </ul>
+</article>
+
+<article class="card" id="rejoindre" data-level="lecture">
+  <div class="path"><span>rejoindre/</span><span class="lvl">mercato T8</span></div>
+  <h2>On cherche quatre partenaires</h2>
+  <p>On est trois fondateurs, Enzo, Maxime et Yanis, et on s'occupe du produit, du terrain et du DevOps. Il nous manque quatre personnes, chacune responsable d'un lot :</p>
+  <div class="chips"><button data-go="r-analyse">analyse-de-code</button><button data-go="r-backend">backend-github</button><button data-go="r-frontend">frontend-carte</button><button data-go="r-agents">agents-ci</button></div>
+  <h3>Ce qu'on attend de toi</h3>
+  <ul>
+    <li>que tu prennes ton lot en main de bout en bout, et que tu parles d'un blocage dès qu'il apparaît plutôt qu'à la revue suivante ;</li>
+    <li>que tu saches expliquer chaque ligne que tu fusionnes, que tu l'aies écrite seul ou avec un assistant ;</li>
+    <li>que tu écrives le pourquoi de tes choix dans tes PR, parce qu'on compte bien tester Topica sur nous-mêmes.</li>
+  </ul>
+  <p>On est tous en alternance, donc le projet avance surtout le soir et le week-end. La stack n'est pas encore choisie : on la choisira ensemble en T8.</p>
+  <div class="ctas"><a class="btn orange" href="https://innovation.epitech.eu/project/1466" target="_blank" rel="noopener">voir le projet sur Epitech Innovation ↗</a></div>
+</article>
+
+<article class="card" id="r-analyse" data-level="lecture">
+  <div class="path"><span>rejoindre/analyse-de-code.md</span><span class="lvl">priorité 1</span></div>
+  <h2>Analyse de code et règles d'architecture</h2>
+  <p>C'est le socle : construire la carte à partir du dépôt, repérer les changements importants entre deux versions, vérifier les règles d'architecture et calculer le bus factor zone par zone.</p>
+  <div class="role"><div class="k">pour commencer</div><p>Un langage typé, Git au-delà de commit et push, les graphes, et l'habitude de lire du code que tu n'as pas écrit.</p></div>
+  <div class="role"><div class="k">ce que tu apprendras</div><p>Les arbres syntaxiques et le parsing, le diff structurel, les outils de règles d'architecture et la performance sur de gros dépôts.</p></div>
+  <div class="role"><div class="k">un plus</div><p>Avoir déjà écrit un linter, un compilateur ou un outil d'analyse statique.</p></div>
+</article>
+
+<article class="card" id="r-backend" data-level="lecture">
+  <div class="path"><span>rejoindre/backend-github.md</span><span class="lvl">priorité 1</span></div>
+  <h2>Backend et intégration GitHub</h2>
+  <p>L'application GitHub en lecture seule, les webhooks, la question posée dans la PR, le registre des décisions et le remplissage initial, qu'il faut faire tenir dans les quotas de l'API.</p>
+  <div class="role"><div class="k">pour commencer</div><p>Avoir déjà construit une API HTTP, savoir modéliser des données et connaître la vie d'une pull request.</p></div>
+  <div class="role"><div class="k">ce que tu apprendras</div><p>Les applications GitHub, les webhooks et les quotas, et l'architecture multi-client.</p></div>
+  <div class="role"><div class="k">un plus</div><p>Avoir publié un bot ou une GitHub Action.</p></div>
+</article>
+
+<article class="card" id="r-frontend" data-level="lecture">
+  <div class="path"><span>rejoindre/frontend-carte.md</span><span class="lvl">priorité 1</span></div>
+  <h2>Frontend et visualisation de la carte</h2>
+  <p>La carte interactive avec ses niveaux de zoom, sa recherche et sa vue d'impact, les fiches de décision et la confirmation en un clic. En gros, une version de ce site qui doit tenir le coup sur 40 000 lignes de code.</p>
+  <div class="role"><div class="k">pour commencer</div><p>De bonnes bases web, et un avis argumenté sur ce qui rend une interface agréable.</p></div>
+  <div class="role"><div class="k">ce que tu apprendras</div><p>La visualisation de grands graphes, les tests utilisateurs et l'accessibilité.</p></div>
+  <div class="role"><div class="k">un plus</div><p>Figma, ou une bibliothèque de graphes comme D3, Cytoscape ou Sigma.</p></div>
+</article>
+
+<article class="card" id="r-agents" data-level="lecture">
+  <div class="path"><span>rejoindre/agents-ci.md</span><span class="lvl">priorité 2</span></div>
+  <h2>Intégration des agents de code et de la CI</h2>
+  <p>Donner aux agents (Claude Code, Copilot, Cursor…) les règles qui s'appliquent au fichier qu'ils s'apprêtent à toucher, puis vérifier chaque PR contre ces règles. Malgré son nom, ce n'est pas un poste d'IA : c'est de l'intégration, et tout y est déterministe.</p>
+  <div class="role"><div class="k">pour commencer</div><p>Avoir déjà construit ou consommé une API, et savoir lire et écrire un pipeline de CI.</p></div>
+  <div class="role"><div class="k">ce que tu apprendras</div><p>Le protocole MCP, l'API des checks GitHub, et comment mesurer l'effet du contexte sur le comportement d'un agent.</p></div>
+  <div class="role"><div class="k">un plus</div><p>Connaître par cœur les bêtises typiques des agents de code.</p></div>
+</article>
+
+</div>
+<div class="nav" id="nav">
+  <button id="prev" aria-label="Étape précédente">←</button>
+  <span class="prog"><svg viewBox="540 185 350 200" aria-hidden="true"><path fill="#F0522D" d="M883 247L827 218 821 191 590 227 594 253 548 301 605 331 611 358 702 344 732 379 751 336 841 322 837 296Z"/></svg><span id="progTxt"></span></span>
+  <button class="next" id="next">suivant →</button>
+</div>
+</aside>
+
+<script>
+(function(){
+document.documentElement.classList.remove('no-js');
+const NS='http://www.w3.org/2000/svg';
+const NODES=[
+  {id:'topica',label:'topica',x:0,y:0,hub:1},
+  {id:'teaser',label:'teaser.mp4',x:-300,y:-280},
+  {id:'probleme',label:'probleme/',x:-660,y:-60},
+  {id:'archeologie',label:'archeologie.md',x:-1000,y:-260,parent:'probleme'},
+  {id:'regressions',label:'regressions.md',x:-1060,y:-20,parent:'probleme'},
+  {id:'personnes',label:'personnes.md',x:-960,y:200,parent:'probleme'},
+  {id:'pour-qui',label:'pour-qui/',x:-420,y:360},
+  {id:'lead',label:'lead-dev.md',x:-800,y:440,parent:'pour-qui'},
+  {id:'arrivant',label:'nouvel-arrivant.md',x:-680,y:640,parent:'pour-qui'},
+  {id:'dev-ia',label:'dev-agents-ia.md',x:-380,y:700,parent:'pour-qui'},
+  {id:'cto',label:'cto.md',x:-120,y:600,parent:'pour-qui'},
+  {id:'solution',label:'solution/',x:340,y:-330},
+  {id:'alternatives',label:'alternatives/',x:780,y:-100},
+  {id:'pari',label:'pari/',x:240,y:320},
+  {id:'feuille-de-route',label:'feuille-de-route/',x:780,y:300},
+  {id:'rejoindre',label:'rejoindre/',x:520,y:640},
+  {id:'r-analyse',label:'analyse-de-code.md',x:260,y:860,parent:'rejoindre'},
+  {id:'r-backend',label:'backend-github.md',x:540,y:930,parent:'rejoindre'},
+  {id:'r-frontend',label:'frontend-carte.md',x:820,y:870,parent:'rejoindre'},
+  {id:'r-agents',label:'agents-ci.md',x:930,y:640,parent:'rejoindre'}
+];
+const TOUR=['topica','teaser','probleme','pour-qui','solution','alternatives','pari','feuille-de-route','rejoindre'];
+const EDGES=[['topica','teaser'],['topica','probleme'],['topica','solution'],['topica','pari'],['topica','pour-qui'],['probleme','pour-qui'],['teaser','solution'],['solution','alternatives'],['solution','pari'],['alternatives','feuille-de-route'],['pari','feuille-de-route'],['pari','rejoindre'],['feuille-de-route','rejoindre']];
+NODES.filter(n=>n.parent).forEach(n=>EDGES.push([n.parent,n.id]));
+const byId=Object.fromEntries(NODES.map(n=>[n.id,n]));
+const map=document.getElementById('map'),cam=document.getElementById('cam'),gE=document.getElementById('edges'),gN=document.getElementById('nodes'),gS=document.getElementById('stubs'),defs=document.getElementById('defs');
+const panel=document.getElementById('panel'),cards=document.getElementById('cards'),leader=document.getElementById('leaderPath');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isLinear=()=>document.documentElement.classList.contains('linear');
+const visited=new Set();let active=null;
+const mk=(tag,attrs)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e;};
+
+/* build edges, and "stubs": the faded start of an edge toward a child that is not shown at this zoom level */
+const edgeEls=EDGES.map(([a,b],i)=>{const A=byId[a],B=byId[b];
+  const el=mk('line',{x1:A.x,y1:A.y,x2:B.x,y2:B.y,class:'edge'});gE.appendChild(el);
+  let stub=null;
+  if(B.parent===a){const ex=A.x+(B.x-A.x)*.42,ey=A.y+(B.y-A.y)*.42;
+    const gr=mk('linearGradient',{id:'st'+i,gradientUnits:'userSpaceOnUse',x1:A.x,y1:A.y,x2:ex,y2:ey});
+    gr.appendChild(mk('stop',{offset:'0','stop-color':'#8A9BD1','stop-opacity':'.85'}));gr.appendChild(mk('stop',{offset:'1','stop-color':'#8A9BD1','stop-opacity':'0'}));defs.appendChild(gr);
+    stub=mk('line',{x1:A.x,y1:A.y,x2:ex,y2:ey,class:'stub',stroke:`url(#st${i})`,'stroke-dasharray':'5 5'});gS.appendChild(stub);}
+  return {a,b,el,stub};});
+NODES.forEach(n=>{
+  const g=mk('g',{class:'node'+(n.parent?' child':'')+(n.hub?' hub':''),transform:`translate(${n.x},${n.y})`,tabindex:'0',role:'button'});
+  const title=document.querySelector('#'+CSS.escape(n.id)+' h2, #'+CSS.escape(n.id)+' h1');g.setAttribute('aria-label',n.label+(title?' : '+title.textContent:''));
+  const r=n.hub?24:(n.parent?11:16);
+  const fs=n.parent?12:14,w=n.label.length*fs*.6+18,h=fs+14;
+  g.innerHTML=`<circle class="halo" r="${r+9}"/><circle class="ring" r="${r}"/>`+
+    `<g class="lab" transform="translate(0,${r+10})"><rect x="${-w/2}" y="0" width="${w}" height="${h}"/><text x="0" y="${h/2+fs*.36}" text-anchor="middle">${n.label}</text></g>`+
+    `<g transform="translate(${r*.35},${-r*1.9}) scale(${n.parent?.07:.09})"><path class="bubble" d="M343 56L287 27 281 0 50 36 54 62 8 110 65 140 71 167 162 153 192 188 211 145 301 131 297 105Z"/></g>`;
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go(n.id)}});
+  n.el=g;gN.appendChild(g);
+});
+
+/* camera */
+let C={x:0,y:0,s:1},anim=null;
+const isMobile=()=>innerWidth<=760;
+function freeArea(){const W=innerWidth,H=innerHeight;if(isLinear())return {x:W/2,y:H/2,w:W,h:H};
+  if(isMobile()){const top=64,bot=panel.getBoundingClientRect().top;return {x:W/2,y:(top+bot)/2,w:W,h:bot-top};}
+  const pr=panel.getBoundingClientRect().left;return {x:pr/2,y:(80+H)/2,w:pr,h:H-80};}
+function apply(){cam.setAttribute('transform',`translate(${C.x},${C.y}) scale(${C.s})`);
+  const g=32*C.s;document.body.style.backgroundSize=`${g}px ${g}px`;document.body.style.backgroundPosition=`${C.x}px ${C.y}px`;
+  updateVisibility();drawLeader();}
+function animateTo(T,d=700){cancelAnimationFrame(anim);if(reduce)d=0;const S={...C},t0=performance.now();
+  const step=t=>{let k=d?Math.min(1,(t-t0)/d):1;k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;C={x:S.x+(T.x-S.x)*k,y:S.y+(T.y-S.y)*k,s:S.s+(T.s-S.s)*k};apply();if(k<1)anim=requestAnimationFrame(step);};anim=requestAnimationFrame(step);}
+function targetFor(n,s){const f=freeArea();return {x:f.x-n.x*s,y:f.y-n.y*s,s};}
+function fitTarget(ids,cap=1.3){const pts=ids.map(i=>byId[i]);const f=freeArea();const pad=isMobile()?50:110;
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const minx=Math.min(...xs)-pad,maxx=Math.max(...xs)+pad,miny=Math.min(...ys)-pad,maxy=Math.max(...ys)+pad+30;
+  const s=Math.max(.25,Math.min(cap,f.w/(maxx-minx),f.h/(maxy-miny)));const cx=(minx+maxx)/2,cy=(miny+maxy)/2;return {x:f.x-cx*s,y:f.y-cy*s,s};}
+
+/* semantic zoom: files show up when you zoom in or open their folder */
+function updateVisibility(){const a=active&&byId[active];const fam=a?(a.parent||a.id):null;
+  NODES.forEach(n=>{if(!n.parent)return;const show=C.s>1.05||n.parent===fam;n.el.classList.toggle('hidden',!show);n._hidden=!show;});
+  edgeEls.forEach(e=>{const h=byId[e.b]._hidden||byId[e.a]._hidden;e.el.classList.toggle('hidden',!!h);if(e.stub)e.stub.style.opacity=h?1:0;});}
+
+/* leader line from the active node to its card */
+function drawLeader(){if(!active||isLinear()){leader.setAttribute('d','');return;}
+  const n=byId[active];const sx=n.x*C.s+C.x,sy=n.y*C.s+C.y;const r=panel.getBoundingClientRect();
+  if(sx<0||sy<0||sx>innerWidth||sy>innerHeight){leader.setAttribute('d','');return;}
+  let ex,ey,d;if(isMobile()){ex=Math.min(Math.max(sx,r.left+30),r.right-30);ey=r.top;d=`M${sx} ${sy+22}C${sx} ${(sy+ey)/2} ${ex} ${(sy+ey)/2} ${ex} ${ey}`;}
+  else{ex=r.left;ey=Math.min(Math.max(sy,r.top+40),r.top+Math.min(r.height,cards.offsetHeight)-30);const mx=(sx+ex)/2;d=`M${sx+26} ${sy}C${mx} ${sy-60} ${mx} ${ey} ${ex} ${ey}`;}
+  leader.setAttribute('d',d);}
+
+function show(id){document.querySelectorAll('.card.on').forEach(c=>c.classList.remove('on'));document.getElementById(id).classList.add('on');cards.scrollTop=0;
+  const v=document.getElementById('teaserVideo');if(id!=='teaser'&&!v.paused)v.pause();}
+function go(id,opts={}){if(!byId[id])return;active=id;visited.add(id);
+  NODES.forEach(n=>{n.el.classList.toggle('active',n.id===id);n.el.classList.toggle('visited',visited.has(n.id));});
+  document.querySelectorAll('.chips button').forEach(b=>b.classList.toggle('seen',visited.has(b.dataset.go)));
+  show(id);updateNav();
+  const n=byId[id];let T;
+  if(id==='topica')T=fitTarget(NODES.filter(x=>!x.parent).map(x=>x.id));
+  else if(!n.parent&&NODES.some(x=>x.parent===id))T=fitTarget([id,...NODES.filter(x=>x.parent===id).map(x=>x.id)],1);
+  else if(n.parent)T=fitTarget([id,n.parent,...NODES.filter(x=>x.parent===n.parent).map(x=>x.id)],1.1);
+  else{const nb=EDGES.filter(e=>(e[0]===id||e[1]===id)&&!byId[e[0]].parent&&!byId[e[1]].parent).map(e=>e[0]===id?e[1]:e[0]);T=targetFor(n,fitTarget([id,...nb],.95).s);}
+  animateTo(T,opts.instant?0:750);
+  history.replaceState(null,'',id==='topica'?location.pathname:'#'+id);
+  hideHint();}
+function tourIndex(){const a=byId[active];return TOUR.indexOf(a.parent||a.id);}
+function updateNav(){const i=tourIndex();document.getElementById('prev').disabled=i<=0;const nx=document.getElementById('next');
+  if(i>=TOUR.length-1){nx.textContent='retour au début ↺';nx.dataset.to='topica';}else{nx.textContent='suivant : '+byId[TOUR[i+1]].label+' →';nx.dataset.to=TOUR[i+1];}
+  const found=TOUR.filter(t=>visited.has(t)).length;document.getElementById('progTxt').innerHTML=`${found}/${TOUR.length} <span>pourquoi trouvés</span>`;
+  edgeEls.forEach(e=>{const nxt=TOUR[i+1];const on=nxt&&((e.a===TOUR[i]&&e.b===nxt)||(e.b===TOUR[i]&&e.a===nxt));e.el.classList.toggle('next',!!on);});}
+document.getElementById('next').onclick=e=>go(e.currentTarget.dataset.to);
+document.getElementById('prev').onclick=()=>{const i=tourIndex();if(i>0)go(TOUR[i-1]);};
+document.getElementById('homeBtn').onclick=()=>{if(isLinear())toggleMode();go('topica');};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();if(isLinear()){document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth'});return;}go(b.dataset.go);}});
+
+/* pan & zoom */
+let drag=null;
+map.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:C.x,cy:C.y,moved:false,node:e.target.closest('.node')};map.setPointerCapture(e.pointerId);});
+map.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)>5){drag.moved=true;map.classList.add('dragging');cancelAnimationFrame(anim);hint.classList.add('gone');}
+  if(drag.moved){C.x=drag.cx+dx;C.y=drag.cy+dy;apply();}});
+map.addEventListener('pointerup',()=>{if(drag&&!drag.moved&&drag.node){const n=NODES.find(x=>x.el===drag.node);if(n&&!n._hidden)go(n.id);}drag=null;map.classList.remove('dragging');});
+map.addEventListener('pointercancel',()=>{drag=null;map.classList.remove('dragging');});
+function zoomAt(px,py,f){cancelAnimationFrame(anim);const s=Math.max(.25,Math.min(2.4,C.s*f));const k=s/C.s;C={x:px-(px-C.x)*k,y:py-(py-C.y)*k,s};apply();hint.classList.add('gone');}
+map.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)));},{passive:false});
+function zoomBtn(f){const a=freeArea();const s=Math.max(.25,Math.min(2.4,C.s*f));animateTo({s,x:a.x-(a.x-C.x)*s/C.s,y:a.y-(a.y-C.y)*s/C.s},300);}
+document.getElementById('zin').onclick=()=>zoomBtn(1.35);
+document.getElementById('zout').onclick=()=>zoomBtn(1/1.35);
+document.getElementById('zfit').onclick=()=>animateTo(fitTarget(NODES.filter(x=>!x.parent).map(n=>n.id)),600);
+let pinch=null;map.addEventListener('touchstart',e=>{if(e.touches.length===2){drag=null;const[a,b]=e.touches;pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};}},{passive:true});
+map.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){const[a,b]=e.touches;const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);zoomAt((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,d/pinch.d);pinch.d=d;}},{passive:true});
+map.addEventListener('touchend',()=>{pinch=null;});
+cards.addEventListener('scroll',drawLeader);
+addEventListener('resize',()=>{if(active)go(active,{instant:true});});
+
+const hint=document.getElementById('hint');
+function hideHint(){if(visited.size>1)hint.classList.add('gone');}
+
+/* search */
+const q=document.getElementById('q'),res=document.getElementById('results');let sel=0,items=[];
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const index=NODES.map(n=>{const c=document.getElementById(n.id);return {id:n.id,label:n.label,title:(c.querySelector('h1,h2')||{}).textContent||'',text:norm(c.textContent)};});
+function renderResults(){const v=norm(q.value.trim());if(!v){res.classList.remove('open');return;}
+  items=index.filter(i=>norm(i.label+' '+i.title).includes(v)||i.text.includes(v)).slice(0,8);sel=0;
+  res.innerHTML=items.length?items.map((i,k)=>`<li role="option" aria-selected="${k===0}" data-id="${i.id}"><span class="p">${i.label}</span><span class="t">${i.title}</span></li>`).join(''):'<li class="none">rien sur la carte, pour l\'instant</li>';
+  res.classList.add('open');}
+q.addEventListener('input',renderResults);
+q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!items.length)return;sel=(sel+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;[...res.children].forEach((li,k)=>li.setAttribute('aria-selected',k===sel));}
+  else if(e.key==='Enter'&&items[sel]){pick(items[sel].id);}else if(e.key==='Escape'){q.value='';res.classList.remove('open');q.blur();}});
+res.addEventListener('mousedown',e=>{const li=e.target.closest('li[data-id]');if(li){e.preventDefault();pick(li.dataset.id);}});
+q.addEventListener('blur',()=>setTimeout(()=>res.classList.remove('open'),100));
+function pick(id){q.value='';res.classList.remove('open');q.blur();if(isLinear()){document.getElementById(id).scrollIntoView({behavior:'smooth'});return;}go(id);}
+
+/* keyboard */
+document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if((e.key==='/'&&!typing)||(e.key.toLowerCase()==='k'&&(e.metaKey||e.ctrlKey))){e.preventDefault();q.focus();return;}
+  if(typing||isLinear())return;
+  if(e.key==='ArrowRight'){e.preventDefault();document.getElementById('next').click();}
+  else if(e.key==='ArrowLeft'){e.preventDefault();document.getElementById('prev').click();}
+  else if(e.key==='Escape'){const a=byId[active];if(a&&a.parent)go(a.parent);else document.getElementById('zfit').click();}});
+
+/* text mode */
+const modeBtn=document.getElementById('modeBtn');
+function toggleMode(){const on=document.documentElement.classList.toggle('linear');modeBtn.textContent=on?'version carte':'version texte';
+  if(on){window.scrollTo(0,0);leader.setAttribute('d','');}else{go(active||'topica',{instant:true});}}
+modeBtn.onclick=toggleMode;
+
+const start=location.hash.slice(1);
+requestAnimationFrame(()=>{go(byId[start]?start:'topica',{instant:true});});
+})();
+</script>
+</body>
+</html>
